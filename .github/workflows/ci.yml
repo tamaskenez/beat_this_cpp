@@ -35,4 +35,5 @@ jobs:
         shell: bash
       - run: cmake -B build -D CMAKE_BUILD_TYPE=Release
       - run: cmake --build build --config Release -j
-      - run: ctest --test-dir build -C Release --output-on-failure
+      # -V: also show the output of passing tests (logit diffs, timings)
+      - run: ctest --test-dir build -C Release -V
