@@ -1,0 +1,12 @@
+[requires]
+onnxruntime/1.24.4
+soxr/0.1.3
+drwav/0.13.14
+
+[generators]
+CMakeDeps
+CMakeToolchain
+
+[options]
+onnxruntime/*:with_xnnpack=False # Default: False
+onnxruntime/*:with_cuda=False    # Default: False

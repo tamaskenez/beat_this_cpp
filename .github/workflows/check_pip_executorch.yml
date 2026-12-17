@@ -1,0 +1,41 @@
+name: check_pip_executorch
+
+# Checks whether the executorch pip package installs on each desktop OS and
+# whether it ships the prebuilt C++ runtime (libraries + CMake config).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/check_pip_executorch.yml
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+
+      - name: Install executorch
+        run: pip install executorch torch --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: Report installed package and C++ files
+        shell: python
+        run: |
+          import importlib.metadata, importlib.util, pathlib
+          print("executorch", importlib.metadata.version("executorch"))
+          print("torch", importlib.metadata.version("torch"))
+          root = pathlib.Path(list(importlib.util.find_spec("executorch").submodule_search_locations)[0])
+          print("package dir:", root)
+          configs = sorted(root.rglob("executorch-config.cmake"))
+          print("CMake configs:", *configs, sep="\n  ")
+          libdir = root / "lib"
+          libs = sorted(p.name for p in libdir.iterdir()) if libdir.is_dir() else []
+          print("lib/:", *libs, sep="\n  ")
+          if not configs or not libs:
+              raise SystemExit("No prebuilt C++ runtime found in the wheel")

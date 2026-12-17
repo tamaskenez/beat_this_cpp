@@ -1,0 +1,6 @@
+[submodule "_submodules/beat_this"]
+	path = _submodules/beat_this
+	url = https://github.com/CPJKU/beat_this.git
+[submodule "_submodules/executorch"]
+	path = _submodules/executorch
+	url = https://github.com/pytorch/executorch
