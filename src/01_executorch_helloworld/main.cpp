@@ -1,13 +1,15 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include <gtest/gtest.h>
+
 #include <executorch/runtime/backend/interface.h>
 #include <executorch/runtime/kernel/operator_registry.h>
 #include <executorch/runtime/platform/runtime.h>
 
 namespace et = executorch::runtime;
 
-int main() {
+TEST(executorch_helloworld, T1) {
   // Must be called once before using any other ExecuTorch runtime API.
   et::runtime_init();
 
@@ -33,5 +35,5 @@ int main() {
   const bool has_add = et::registry_has_op_function("aten::add.out");
   std::printf("aten::add.out available: %s\n", has_add ? "yes" : "no");
 
-  return has_add ? EXIT_SUCCESS : EXIT_FAILURE;
+  EXPECT_TRUE(has_add);
 }
