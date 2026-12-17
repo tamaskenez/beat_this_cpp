@@ -15,6 +15,8 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
 
 find_package(GTest REQUIRED CONFIG)
+find_package(soxr REQUIRED CONFIG)
+find_package(pocketfft REQUIRED CONFIG)
 include(GoogleTest) # gtest_discover_tests()
 
 if(FALSE)

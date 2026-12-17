@@ -1,2 +1,2 @@
 add_subdirectory(01_executorch_helloworld)
-add_subdirectory(02_executorch_model)
+add_subdirectory(beat_this_cpp)

@@ -1,11 +1,16 @@
-#include "npy.h"
+#include "test_data.h"
 
 #include <bit>
 #include <cstring>
 #include <format>
 #include <fstream>
 #include <stdexcept>
-#include <string>
+
+namespace beat_this::test {
+
+std::filesystem::path export_dir() {
+  return BEAT_THIS_EXPORT_DIR;
+}
 
 // Format: https://numpy.org/doc/stable/reference/generated/numpy.lib.format.html
 // "\x93NUMPY", major, minor, header length (uint16 for v1, uint32 for v2/v3), then a Python dict
@@ -72,3 +77,37 @@ NpyArray load_npy_f32(const std::filesystem::path& path) {
   }
   return result;
 }
+
+std::vector<double> load_txt(const std::filesystem::path& path) {
+  std::ifstream f(path);
+  if (!f) {
+    throw std::runtime_error(std::format("{}: can't open", path.string()));
+  }
+  std::vector<double> values;
+  double v = 0.0;
+  while (f >> v) {
+    values.push_back(v);
+  }
+  return values;
+}
+
+std::filesystem::path pte_path(const std::string& checkpoint, const std::string& backend) {
+  return export_dir() / ("beat_this_" + checkpoint + "_" + backend + ".pte");
+}
+
+std::vector<ModelCase> model_cases() {
+  std::vector<ModelCase> cases;
+  for (const char* checkpoint : {"small0", "final0"}) {
+    cases.push_back({checkpoint, "xnnpack"});
+#ifdef __APPLE__
+    cases.push_back({checkpoint, "coreml"});
+#endif
+  }
+  return cases;
+}
+
+std::string model_case_name(const ModelCase& c) {
+  return c.checkpoint + "_" + c.backend;
+}
+
+}  // namespace beat_this::test
