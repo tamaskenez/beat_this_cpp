@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include "constants.h"
 #include "test_data.h"
 
 using namespace beat_this::internal;
@@ -69,6 +70,23 @@ TEST_P(ModelTest, MatchesEagerPyTorch) {
 
 INSTANTIATE_TEST_SUITE_P(Pte, ModelTest, testing::ValuesIn(bt::model_cases()),
                          [](const auto& test_info) { return bt::model_case_name(test_info.param); });
+
+TEST_P(ModelTest, HasMetadata) {
+  const auto pte = bt::pte_path(GetParam().checkpoint, GetParam().backend);
+  BEAT_THIS_SKIP_IF_MISSING(pte);
+  const Model model = Model::from_file(pte);
+  const auto& meta = model.metadata();
+  for (const auto& [key, value] : meta) {
+    std::printf("  %s = %s\n", key.c_str(), value.c_str());
+  }
+  EXPECT_EQ(meta.at("beat_this_pte_version"), std::to_string(pte_version));
+  EXPECT_EQ(meta.at("checkpoint"), GetParam().checkpoint);
+  EXPECT_EQ(meta.at("backend"), GetParam().backend);
+  EXPECT_EQ(meta.at("sample_rate"), "22050");
+  EXPECT_EQ(meta.at("mel_f_max"), "11000");
+  EXPECT_EQ(meta.at("checkpoint_sha256").size(), 64u);
+  EXPECT_FALSE(meta.at("executorch_version").empty());
+}
 
 TEST(Model, RejectsInvalidData) {
   const std::vector<char> garbage(1000, 'x');

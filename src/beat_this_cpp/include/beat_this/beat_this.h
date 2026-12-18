@@ -59,10 +59,23 @@ BEAT_THIS_API const char* beat_this_last_error_message(void);
 
 /* Loads a Beat This! model exported to ExecuTorch (.pte). The library keeps its own copy of the
  * model, so `data` can be released after the call. utf8_path is UTF-8 on all platforms.
- * On success *out_model must be freed with beat_this_model_free(). */
+ * Fails with BEAT_THIS_ERROR_MODEL also for a .pte made for another version of this library (see
+ * beat_this_pte_version below). On success *out_model must be freed with beat_this_model_free(). */
 BEAT_THIS_API beat_this_status beat_this_model_load_file(const char* utf8_path, beat_this_model** out_model);
 BEAT_THIS_API beat_this_status beat_this_model_load_memory(const void* data, size_t size, beat_this_model** out_model);
 BEAT_THIS_API void beat_this_model_free(beat_this_model* model);
+
+/* Metadata stored in the model file by python/export_executorch.py, as text (ints in decimal,
+ * floats in shortest form). NULL if the model has no entry `key`. The string is owned by the model.
+ * Keys:
+ *   checkpoint             the Beat This! checkpoint, e.g. "final0", "small0"
+ *   checkpoint_sha256      SHA-256 of the checkpoint file it was exported from
+ *   backend                the ExecuTorch backend it was lowered to, e.g. "xnnpack"
+ *   beat_this_pte_version  version of the .pte contract; the library loads only its own version
+ *   beat_this_commit, exporter_commit, torch_version, executorch_version  how it was made
+ *   sample_rate, fft_size, hop_length, num_mels, mel_f_min, mel_f_max, log_multiplier, max_frames,
+ *   chunk_border           the preprocessing the model expects; checked on load */
+BEAT_THIS_API const char* beat_this_model_metadata(const beat_this_model* model, const char* key);
 
 /* Called after each 30-second chunk of the analysis. Return nonzero to cancel it. */
 typedef int (*beat_this_progress_callback)(void* user_data, size_t chunks_done, size_t chunks_total);

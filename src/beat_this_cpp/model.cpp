@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <format>
+#include <map>
 #include <fstream>
 #include <new>
 #include <stdexcept>
@@ -40,17 +41,82 @@ struct AlignedBuffer {
       : data(static_cast<std::byte*>(::operator new[](n, alignment))), size(n) {}
 };
 
+std::runtime_error not_a_model(const std::string& what) {
+  return std::runtime_error("not a usable Beat This! model: " + what);
+}
+
 }  // namespace
 
 struct Model::Impl {
   AlignedBuffer pte;
   std::unique_ptr<Module> module;  // refers to pte
+  std::map<std::string, std::string> metadata;
+
+  // Runs every constant method (all methods but forward) and keeps its value as text.
+  void read_metadata() {
+    const auto names = module->method_names();
+    if (!names.ok()) {
+      throw et_error("can't list the model's methods", names.error());
+    }
+    for (const std::string& name : *names) {
+      if (name == "forward") {
+        continue;
+      }
+      const auto values = module->execute(name);
+      if (!values.ok() || values->size() != 1) {
+        continue;  // not a single-value constant: not metadata we know
+      }
+      const auto& v = (*values)[0];
+      if (v.isInt()) {
+        metadata[name] = std::to_string(v.toInt());
+      } else if (v.isDouble()) {
+        metadata[name] = std::format("{}", v.toDouble());
+      } else if (v.isString()) {
+        metadata[name] = std::string(v.toString());
+      } else if (v.isBool()) {
+        metadata[name] = v.toBool() ? "true" : "false";
+      }
+    }
+  }
+
+  void check_metadata() const {
+    const auto version = metadata.find("beat_this_pte_version");
+    if (version == metadata.end()) {
+      throw not_a_model(
+          "it has no beat_this_pte_version metadata (made by an older python/export_executorch.py?)");
+    }
+    if (version->second != std::to_string(pte_version)) {
+      throw not_a_model(std::format("its beat_this_pte_version is {}, this library needs {}",
+                                    version->second, pte_version));
+    }
+    // The model must expect exactly the preprocessing we do.
+    const std::pair<const char*, std::string> expected[] = {
+        {"sample_rate", std::format("{}", static_cast<int64_t>(model_sample_rate))},
+        {"fft_size", std::to_string(fft_size)},
+        {"hop_length", std::to_string(hop_length)},
+        {"num_mels", std::to_string(num_mels)},
+        {"mel_f_min", std::format("{}", mel_f_min)},
+        {"mel_f_max", std::format("{}", mel_f_max)},
+        {"log_multiplier", std::format("{}", static_cast<double>(log_multiplier))},
+        {"max_frames", std::to_string(chunk_size)},
+        {"chunk_border", std::to_string(chunk_border)},
+    };
+    for (const auto& [key, value] : expected) {
+      const auto it = metadata.find(key);
+      if (it == metadata.end() || it->second != value) {
+        throw not_a_model(std::format("its {} is {}, this library uses {}", key,
+                                      it == metadata.end() ? "missing" : it->second, value));
+      }
+    }
+  }
 
   explicit Impl(AlignedBuffer buffer) : pte(std::move(buffer)) {
     module = std::make_unique<Module>(std::make_unique<BufferDataLoader>(pte.data.get(), pte.size));
     if (const Error e = module->load_forward(); e != Error::Ok) {
       throw et_error("can't load the model's forward method", e);
     }
+    read_metadata();
+    check_metadata();
     const auto meta = module->method_meta("forward");
     if (!meta.ok()) {
       throw et_error("can't read the model's signature", meta.error());
@@ -97,6 +163,10 @@ Model Model::from_file(const std::filesystem::path& path) {
     throw std::runtime_error(std::format("can't read {}", path.string()));
   }
   return Model(std::make_unique<Impl>(std::move(buffer)));
+}
+
+const std::map<std::string, std::string>& Model::metadata() const {
+  return impl_->metadata;
 }
 
 Logits Model::run(const float* spect, int64_t num_frames) {

@@ -1,0 +1,118 @@
+name: Release models
+
+# Exports the Beat This! checkpoints to ExecuTorch .pte files, tests exactly those files with the
+# C++ library on all platforms, and, if `publish` is checked, publishes them as a GitHub release.
+# Without `publish` it's a dry run: the files are only kept as the workflow's artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create, e.g. models-v1"
+        required: true
+      publish:
+        description: "Create the GitHub release (otherwise dry run)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CHECKPOINTS: small0 final0
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/torch/hub/checkpoints
+          key: beat-this-checkpoints-small0-final0
+      - name: Install Python packages
+        run: |
+          git submodule update --init _submodules/beat_this
+          pip install -r python/requirements.txt
+          pip install --no-deps -e _submodules/beat_this
+      # XNNPACK .pte files don't depend on the platform: one export serves all of them.
+      - name: Export
+        run: python python/export_executorch.py --checkpoints $CHECKPOINTS --backends xnnpack
+      - name: Collect release files
+        run: |
+          mkdir dist
+          cp _export/*.pte dist/
+          cp _submodules/beat_this/LICENSE dist/LICENSE-beat_this.txt
+          python python/release_models.py dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: models
+          path: dist/
+          if-no-files-found: error
+
+  # Builds the library and runs its tests with the exported files, the way CI does. The reference
+  # data the tests compare with is computed here (eager PyTorch), so it isn't distributed.
+  verify:
+    needs: export
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/torch/hub/checkpoints
+          key: beat-this-checkpoints-small0-final0
+      - name: Install Python packages and write the reference data
+        shell: bash
+        run: |
+          git submodule update --init _submodules/beat_this
+          pip install -r python/requirements.txt
+          pip install --no-deps -e _submodules/beat_this
+          python python/export_executorch.py --checkpoints $CHECKPOINTS --reference-only
+      - uses: actions/download-artifact@v8
+        with:
+          name: models
+          path: _export
+      - name: Check the downloaded files
+        run: python python/release_models.py _export --verify
+      - run: pip install conan && conan profile detect
+      - run: ./1_build_conan.sh
+        shell: bash
+      - run: cmake -B build -D CMAKE_BUILD_TYPE=Release -D CMAKE_COMPILE_WARNING_AS_ERROR=ON
+      - run: cmake --build build --config Release -j
+      # The .pte tests skip missing files: make sure no XNNPACK case was skipped (the Core ML cases
+      # on macOS are, as no Core ML files are exported).
+      - name: Test
+        shell: bash
+        run: |
+          ctest --test-dir build -C Release -V 2>&1 | tee ctest.log
+          if grep -E "SKIPPED \].*xnnpack" ctest.log; then echo "::error::XNNPACK tests were skipped"; exit 1; fi
+
+  release:
+    needs: verify
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: models
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Beat This! models ($TAG)" --notes-file dist/NOTES.md \
+            dist/*.pte dist/SHA256SUMS dist/LICENSE-beat_this.txt

@@ -21,12 +21,18 @@ It also writes reference data for the C++ tests into the output folder:
   <ckpt>_beat_logits.npy, <ckpt>_downbeat_logits.npy  (frames,) eager whole-file logits
   <ckpt>_beats.txt, <ckpt>_downbeats.txt  eager beat/downbeat times in seconds
 
+Each .pte also carries metadata as constant methods (see metadata()): beat_this_pte_version, the
+preprocessing parameters the model expects, the checkpoint name and SHA-256, and the versions it was
+made with. The C++ library checks beat_this_pte_version and the preprocessing parameters on load.
+
 Run with the project venv (executorch + matching torch, beat_this installed editable):
     _venv/bin/python python/export_executorch.py [--checkpoints small0 final0] [--backends xnnpack coreml]
 """
 
 import argparse
+import hashlib
 import statistics
+import subprocess
 import sys
 import time
 import types
@@ -48,6 +54,7 @@ from executorch.backends.xnnpack.partition.xnnpack_partitioner import (  # noqa:
 )
 from executorch.devtools.backend_debug import get_delegation_info  # noqa: E402
 from executorch.exir import to_edge_transform_and_lower  # noqa: E402
+from importlib.metadata import version as package_version  # noqa: E402
 from executorch.runtime import Runtime  # noqa: E402
 from torch.export import Dim, export  # noqa: E402
 
@@ -59,6 +66,48 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_AUDIO = ROOT / "_submodules/beat_this/tests/It Don't Mean A Thing - Kings of Swing.mp3"
 CHUNK = 1500
 BORDER = 6
+# Bump when the .pte contract changes (inputs, outputs, preprocessing, metadata meaning); the C++
+# library refuses files with another version.
+PTE_VERSION = 1
+
+
+def git_commit(path: Path) -> str:
+    try:
+        return subprocess.run(["git", "-C", str(path), "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def checkpoint_sha256(ckpt: str) -> str:
+    # where beat_this.inference.load_checkpoint (torch.hub) caches the named checkpoints
+    path = Path(torch.hub.get_dir()) / "checkpoints" / f"beat_this-{ckpt}.ckpt"
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "unknown"
+
+
+def metadata(ckpt: str, backend: str) -> dict:
+    """Constant methods stored in the .pte next to forward. Each returns one int, float or string."""
+    return {
+        "beat_this_pte_version": PTE_VERSION,
+        # what the model expects (the C++ library checks these against its own preprocessing)
+        "sample_rate": logmel.SAMPLE_RATE,
+        "fft_size": logmel.N_FFT,
+        "hop_length": logmel.HOP_LENGTH,
+        "num_mels": logmel.N_MELS,
+        "mel_f_min": float(logmel.F_MIN),
+        "mel_f_max": float(logmel.F_MAX),
+        "log_multiplier": float(logmel.LOG_MULTIPLIER),
+        "max_frames": CHUNK,
+        "chunk_border": BORDER,
+        # provenance
+        "checkpoint": ckpt,
+        "checkpoint_sha256": checkpoint_sha256(ckpt),
+        "backend": backend,
+        "beat_this_commit": git_commit(ROOT / "_submodules/beat_this"),
+        "exporter_commit": git_commit(ROOT),
+        "torch_version": torch.__version__,
+        "executorch_version": package_version("executorch"),
+    }
 
 
 class TupleOutput(torch.nn.Module):
@@ -120,8 +169,8 @@ def compare_beats(name, a, b):
     return f"{name}: DIFFERENT, eager {len(a)} vs pte {len(b)}, max diff of first {n}: {md:.3f} s"
 
 
-def lower(ep, partitioners, out_path: Path):
-    edge = to_edge_transform_and_lower(ep, partitioner=partitioners)
+def lower(ep, partitioners, out_path: Path, constant_methods: dict):
+    edge = to_edge_transform_and_lower(ep, partitioner=partitioners, constant_methods=constant_methods)
     info = get_delegation_info(edge.exported_program().graph_module)
     print(f"  delegated nodes: {info.num_delegated_nodes}, non-delegated: {info.num_non_delegated_nodes}, "
           f"delegated subgraphs: {info.num_delegated_subgraphs}")
@@ -177,6 +226,11 @@ def main():
         help="coreml (macOS) needs coremltools with its native libs, which have no Python 3.14 wheels yet",
     )
     ap.add_argument("--n-time", type=int, default=10, help="timed runs per measurement")
+    ap.add_argument(
+        "--reference-only",
+        action="store_true",
+        help="only write the reference data (eager), don't export .pte files",
+    )
     ap.add_argument(
         "--no-patch",
         action="store_true",
@@ -234,6 +288,9 @@ def main():
             eager_ms = time_it(lambda: wrapped(chunk_in), args.n_time)
         print(f"  eager time per 1500-frame chunk: {eager_ms:.1f} ms")
 
+        if args.reference_only:
+            continue
+
         # Step 1: torch.export
         print("Step 1: torch.export")
         t = time.perf_counter()
@@ -272,7 +329,13 @@ def main():
             print(f"Step 2: lower to {bname}")
             t = time.perf_counter()
             pte_path = args.out / f"beat_this_{ckpt}_{bname}.pte"
-            lower(ep, partitioners, pte_path)
+            meta = metadata(ckpt, bname)
+            lower(ep, partitioners, pte_path, meta)
+            prog = rt.load_program(pte_path)
+            for name, value in meta.items():
+                stored = prog.load_method(name).execute([])[0]
+                assert stored == value, f"metadata {name}: stored {stored!r}, expected {value!r}"
+            print(f"  metadata: {meta['checkpoint']}, {meta['backend']}, executorch {meta['executorch_version']}")
             print(f"  lowered in {time.perf_counter() - t:.1f} s")
             results[ckpt][bname] = evaluate_pte(
                 rt, pte_path, wrapped, spect, chunk_in, eager_chunk, eager_logits, eager_beats, args.n_time

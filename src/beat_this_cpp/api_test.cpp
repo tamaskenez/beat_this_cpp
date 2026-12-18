@@ -70,6 +70,10 @@ TEST(Api, LoadFromMemory) {
   std::vector<char> bytes(std::istreambuf_iterator<char>(f), {});
   auto model = beat_this::Model::load_memory(bytes.data(), bytes.size());
   bytes = {};  // the library keeps its own copy
+  EXPECT_EQ(model.metadata("checkpoint"), "small0");
+  EXPECT_EQ(model.metadata("backend"), "xnnpack");
+  EXPECT_EQ(model.metadata("no_such_key"), std::nullopt);
+  EXPECT_EQ(beat_this_model_metadata(nullptr, "checkpoint"), nullptr);
   const Audio audio = load_test_audio();
   const auto r = model.analyze(audio.interleaved.data(), audio.num_frames, audio.num_channels, audio.sample_rate);
   expect_times_near(r.beats, bt::load_txt(bt::export_dir() / "small0_beats.txt"));

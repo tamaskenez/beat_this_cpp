@@ -19,4 +19,7 @@ inline constexpr int64_t chunk_size = 1500;
 // Frames at both ends of a chunk whose predictions are discarded: chunks overlap by this much.
 inline constexpr int64_t chunk_border = 6;
 
+// The .pte contract (beat_this_pte_version metadata, PTE_VERSION in python/export_executorch.py).
+inline constexpr int64_t pte_version = 1;
+
 }  // namespace beat_this::internal

@@ -112,6 +112,15 @@ void beat_this_model_free(beat_this_model* model) {
   delete model;
 }
 
+const char* beat_this_model_metadata(const beat_this_model* model, const char* key) {
+  if (model == nullptr || key == nullptr) {
+    return nullptr;
+  }
+  const auto& metadata = model->model.metadata();
+  const auto it = metadata.find(key);
+  return it == metadata.end() ? nullptr : it->second.c_str();
+}
+
 beat_this_status beat_this_analyze(beat_this_model* model, const float* interleaved, size_t num_frames,
                                    int num_channels, double sample_rate,
                                    beat_this_progress_callback progress, void* user_data,

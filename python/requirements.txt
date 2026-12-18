@@ -1,0 +1,11 @@
+# Python packages for python/export_executorch.py and for the ExecuTorch C++ libraries that
+# CMakeLists.txt takes from the executorch package. Pinned: the .pte files and the C++ runtime must
+# come from the same ExecuTorch version. Install beat_this itself with
+#   pip install --no-deps -e _submodules/beat_this
+--extra-index-url https://download.pytorch.org/whl/cpu
+executorch==1.6.0
+torch==2.15.0
+rotary-embedding-torch==0.9.2
+einops==0.8.2
+soxr==1.2.0
+soundfile==0.14.0

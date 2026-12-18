@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -78,6 +79,12 @@ class Model {
   Model(const Model&) = delete;
   Model& operator=(const Model&) = delete;
   ~Model() { beat_this_model_free(model_); }
+
+  // Metadata stored in the model file, e.g. metadata("checkpoint") == "final0"; see beat_this.h.
+  std::optional<std::string> metadata(const std::string& key) const {
+    const char* value = beat_this_model_metadata(model_, key.c_str());
+    return value ? std::optional<std::string>(value) : std::nullopt;
+  }
 
   // interleaved: num_frames * num_channels samples at sample_rate (any rate).
   Result analyze(const float* interleaved, size_t num_frames, int num_channels, double sample_rate,
