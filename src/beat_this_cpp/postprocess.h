@@ -7,7 +7,7 @@ namespace beat_this::internal {
 
 struct Beats {
   std::vector<double> beats;      // seconds
-  std::vector<double> downbeats;  // seconds, each one also in beats
+  std::vector<double> downbeats;  // seconds, each one also in beats, unless beats is empty
 };
 
 // Port of beat_this.model.postprocessor.Postprocessor(type="minimal"):
@@ -15,7 +15,8 @@ struct Beats {
 //     (probability 0.5),
 //   - runs of adjacent peak frames are replaced by their mean (deduplicate_peaks, width 1),
 //   - frames are converted to seconds (50 fps),
-//   - each downbeat is moved to the nearest beat, then duplicate downbeats are removed.
+//   - each downbeat is moved to the nearest beat, then duplicate downbeats are removed; if there
+//     are no beats, the downbeats are left as they are.
 Beats postprocess_minimal(const std::vector<float>& beat_logits, const std::vector<float>& downbeat_logits);
 
 // Exposed for tests.

@@ -31,8 +31,11 @@ class Error : public std::runtime_error {
 inline constexpr double frames_per_second = BEAT_THIS_FRAMES_PER_SECOND;
 
 struct Result {
-  std::vector<double> beats;      // seconds, ascending
-  std::vector<double> downbeats;  // seconds, ascending, each one also in beats
+  std::vector<double> beats;  // seconds, ascending
+  // Seconds, ascending. Each downbeat is exactly equal (==) to one of the beats, EXCEPT when
+  // beats is empty: then downbeats can be nonempty and don't belong to any beat, so callers that
+  // rely on downbeats being beats should ignore them when beats.empty(). See beat_this.h.
+  std::vector<double> downbeats;
   // Per-frame logits at frames_per_second.
   std::vector<float> beat_logits;
   std::vector<float> downbeat_logits;

@@ -78,8 +78,16 @@ BEAT_THIS_API beat_this_status beat_this_analyze(beat_this_model* model, const f
                                                  beat_this_progress_callback progress, void* user_data,
                                                  beat_this_result** out_result);
 
-/* Beat and downbeat times in seconds, ascending. Every downbeat is also a beat. The arrays are
- * owned by the result. */
+/* Beat and downbeat times in seconds, ascending. The arrays are owned by the result.
+ *
+ * The model detects beats and downbeats separately; afterwards each downbeat is moved to the
+ * nearest beat (however far that is), so every downbeat is exactly equal (==) to one of the beat
+ * times, and the downbeats are a subset of the beats.
+ *
+ * Exception: if there are no beats at all, the downbeats are returned unmoved and can be
+ * nonempty. Such downbeats don't belong to any beat: callers that rely on downbeats being beats
+ * should ignore the downbeats when beat_this_result_num_beats() is 0. (This follows the original
+ * Python implementation.) */
 BEAT_THIS_API size_t beat_this_result_num_beats(const beat_this_result* result);
 BEAT_THIS_API const double* beat_this_result_beats(const beat_this_result* result);
 BEAT_THIS_API size_t beat_this_result_num_downbeats(const beat_this_result* result);

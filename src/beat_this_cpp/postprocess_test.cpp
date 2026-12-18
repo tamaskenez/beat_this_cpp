@@ -33,6 +33,15 @@ TEST(Postprocess, DownbeatsSnapToBeats) {
   EXPECT_EQ(b.downbeats, (std::vector<double>{0.2, 1.2, 2.2}));
 }
 
+TEST(Postprocess, DownbeatsWithoutBeatsAreKept) {
+  // Documented in beat_this.h: with no beats, downbeats are returned as detected (like Python).
+  std::vector<float> beat(200, -5.0f), downbeat(200, -5.0f);
+  downbeat[50] = 1.0f;
+  const Beats b = postprocess_minimal(beat, downbeat);
+  EXPECT_TRUE(b.beats.empty());
+  EXPECT_EQ(b.downbeats, (std::vector<double>{1.0}));
+}
+
 class PostprocessFile : public testing::TestWithParam<std::string> {};
 
 TEST_P(PostprocessFile, MatchesPython) {
