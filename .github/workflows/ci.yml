@@ -1,6 +1,17 @@
 name: CI
 
-on: [push, pull_request, workflow_dispatch]
+# Pushes to other branches are built through their pull request (which builds the branch merged
+# into master), or manually with workflow_dispatch.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# A new push cancels the still running build of the same branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -21,8 +32,8 @@ jobs:
         with:
           path: ~/.cache/torch/hub/checkpoints
           key: beat-this-checkpoints-small0
-      # Writes _export/beat_this_small0_xnnpack.pte and the reference data that the
-      # 02_executorch_model test compares with (the test skips the .pte files that are missing).
+      # Writes _export/beat_this_small0_xnnpack.pte and the reference data that the tests in
+      # src/beat_this_cpp compare with (they skip the .pte files that are missing).
       - name: Export small0 to ExecuTorch
         shell: bash
         run: |
@@ -33,7 +44,7 @@ jobs:
       - run: pip install conan && conan profile detect
       - run: ./1_build_conan.sh
         shell: bash
-      - run: cmake -B build -D CMAKE_BUILD_TYPE=Release
+      - run: cmake -B build -D CMAKE_BUILD_TYPE=Release -D CMAKE_COMPILE_WARNING_AS_ERROR=ON
       - run: cmake --build build --config Release -j
       # -V: also show the output of passing tests (logit diffs, timings)
       - run: ctest --test-dir build -C Release -V

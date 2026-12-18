@@ -10,11 +10,15 @@ Steps, per checkpoint:
      chunking + "minimal" postprocessing, and compare logits, beat times and speed with eager.
 
 It also writes reference data for the C++ tests into the output folder:
+  audio.npy                 (frames, channels) float32 decoded audio file
+  audio_sample_rate.txt     its sample rate
   signal_22050.npy          mono float32 waveform resampled to 22050 Hz (input of the spectrogram)
   spect.npy                 (frames, 128) log-mel spectrogram of the whole file
+  chunk_starts.txt          start frames of the model input chunks (split_piece), can be negative
   <ckpt>_chunk_input.npy    (1, 1500, 128) first model input chunk
   <ckpt>_chunk_beat.npy     (1, 1500) eager beat logits for that chunk
   <ckpt>_chunk_downbeat.npy (1, 1500) eager downbeat logits for that chunk
+  <ckpt>_beat_logits.npy, <ckpt>_downbeat_logits.npy  (frames,) eager whole-file logits
   <ckpt>_beats.txt, <ckpt>_downbeats.txt  eager beat/downbeat times in seconds
 
 Run with the project venv (executorch + matching torch, beat_this installed editable):
@@ -37,7 +41,7 @@ import torch
 # and torchaudio is not released for current torch. We use python/logmel.py instead.
 sys.modules.setdefault("torchaudio", types.ModuleType("torchaudio"))
 
-from beat_this.inference import load_model, split_predict_aggregate  # noqa: E402
+from beat_this.inference import load_model, split_piece, split_predict_aggregate  # noqa: E402
 from beat_this.model.postprocessor import Postprocessor  # noqa: E402
 from executorch.backends.xnnpack.partition.xnnpack_partitioner import (  # noqa: E402
     XnnpackPartitioner,
@@ -80,14 +84,14 @@ class PteModel:
         return {"beat": beat, "downbeat": downbeat}
 
 
-def load_signal(path: Path) -> np.ndarray:
+def load_signal(path: Path) -> tuple[np.ndarray, int, np.ndarray]:
+    """Returns the decoded audio (frames, channels), its sample rate, and the mono 22050 Hz signal."""
     # same as beat_this Audio2Frames.signal2spect: mono by mean, soxr to 22050 Hz
-    signal, sr = sf.read(path, dtype="float64")
-    if signal.ndim == 2:
-        signal = signal.mean(1)
+    audio, sr = sf.read(path, dtype="float64", always_2d=True)
+    signal = audio.mean(1)
     if sr != logmel.SAMPLE_RATE:
         signal = soxr.resample(signal, in_rate=sr, out_rate=logmel.SAMPLE_RATE)
-    return signal.astype(np.float32)
+    return audio, sr, signal.astype(np.float32)
 
 
 def predict(model, spect):
@@ -182,10 +186,14 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
 
     print(f"torch {torch.__version__}, threads {torch.get_num_threads()}")
-    signal = load_signal(args.audio)
+    audio, sr, signal = load_signal(args.audio)
+    np.save(args.out / "audio.npy", audio.astype(np.float32))
+    (args.out / "audio_sample_rate.txt").write_text(f"{sr}\n")
     np.save(args.out / "signal_22050.npy", signal)
     spect = logmel.LogMelSpect()(torch.from_numpy(signal))
     np.save(args.out / "spect.npy", spect.numpy())
+    _, starts = split_piece(spect, CHUNK, border_size=BORDER, avoid_short_end=True)
+    np.savetxt(args.out / "chunk_starts.txt", starts, fmt="%d")
     print(f"audio: {args.audio.name}, {len(signal) / logmel.SAMPLE_RATE:.1f} s, spectrogram {tuple(spect.shape)}")
     # the first chunk exactly as split_piece makes it: 6 frames of zero padding, then 1494 frames
     chunk_in = torch.nn.functional.pad(spect[: CHUNK - BORDER], (0, 0, BORDER, 0)).unsqueeze(0)
@@ -218,8 +226,10 @@ def main():
         np.save(args.out / f"{ckpt}_chunk_input.npy", chunk_in.numpy())
         np.save(args.out / f"{ckpt}_chunk_beat.npy", eager_chunk[0].numpy())
         np.save(args.out / f"{ckpt}_chunk_downbeat.npy", eager_chunk[1].numpy())
-        np.savetxt(args.out / f"{ckpt}_beats.txt", eager_beats[0], fmt="%.2f")
-        np.savetxt(args.out / f"{ckpt}_downbeats.txt", eager_beats[1], fmt="%.2f")
+        np.save(args.out / f"{ckpt}_beat_logits.npy", eager_logits[0].numpy())
+        np.save(args.out / f"{ckpt}_downbeat_logits.npy", eager_logits[1].numpy())
+        np.savetxt(args.out / f"{ckpt}_beats.txt", eager_beats[0], fmt="%.6f")
+        np.savetxt(args.out / f"{ckpt}_downbeats.txt", eager_beats[1], fmt="%.6f")
         with torch.inference_mode():
             eager_ms = time_it(lambda: wrapped(chunk_in), args.n_time)
         print(f"  eager time per 1500-frame chunk: {eager_ms:.1f} ms")
