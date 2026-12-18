@@ -24,7 +24,6 @@ set(beat_this_cmake_dir ${CMAKE_INSTALL_LIBDIR}/cmake/beat_this)
 
 install(TARGETS beat_this
         EXPORT beat_this_targets
-        RUNTIME_DEPENDENCY_SET beat_this_runtime_dependencies
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -40,15 +39,18 @@ if(NOT WIN32)
 endif()
 
 # The shared libraries beat_this needs, found at install time by following its dependencies:
-# only those of ExecuTorch (by name; anything else is a system library). They go next to it:
-# DLLs to bin, .so/.dylib to lib.
-install(RUNTIME_DEPENDENCY_SET beat_this_runtime_dependencies
-        PRE_INCLUDE_REGEXES "executorch"
-        PRE_EXCLUDE_REGEXES ".*"
-        DIRECTORIES "${EXECUTORCH_RUNTIME_LIBRARY_DIR}"
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-)
+# only those of ExecuTorch. They go next to it: DLLs to bin, .so/.dylib to lib.
+if(WIN32)
+    set(beat_this_dependency_dir ${CMAKE_INSTALL_BINDIR})
+else()
+    set(beat_this_dependency_dir ${CMAKE_INSTALL_LIBDIR})
+endif()
+install(CODE "
+    set(beat_this_built_library \"$<TARGET_FILE:beat_this>\")
+    set(beat_this_dependency_search_dir \"${EXECUTORCH_RUNTIME_LIBRARY_DIR}\")
+    set(beat_this_dependency_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${beat_this_dependency_dir}\")
+")
+install(SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/install_runtime_dependencies.cmake)
 
 install(EXPORT beat_this_targets
         NAMESPACE beat_this::

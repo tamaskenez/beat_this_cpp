@@ -57,3 +57,11 @@ jobs:
             -D CMAKE_PREFIX_PATH="$(pwd -W 2>/dev/null || pwd)/install" -D CMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build_consumer --config Debug
           ctest --test-dir build_consumer -C Debug -V
+      # The installed library (headers, shared libraries, CMake package) of this OS, once the
+      # application above worked with it.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beat_this-${{ runner.os }}
+          path: install/
+          retention-days: 3
+          if-no-files-found: error
