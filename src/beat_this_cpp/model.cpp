@@ -1,5 +1,21 @@
 #include "model.h"
 
+// The ExecuTorch libraries of the pip package are Release builds, using the Release C runtime.
+// This file uses their C++ API: std::vector, std::string, ... objects pass between our code and
+// theirs, and memory allocated on one side is freed on the other. With MSVC, a Debug build uses
+// the Debug C runtime (/MDd, which defines _DEBUG), whose objects have a different layout
+// (_ITERATOR_DEBUG_LEVEL) and a separate heap: at best it fails to link (LNK2038), at worst it
+// links and corrupts memory at run time. Debug applications don't need a Debug build of this
+// library: they use the Release one through the C API (beat_this.h) or the C++ API
+// (beat_this.hpp, a header-only wrapper of the C API compiled in the application); only C
+// crosses into the library, so this is safe.
+#if defined(_WIN32) && defined(_DEBUG)
+#error "beat_this can't be built with the Debug C runtime on Windows (/MDd, /MTd): the ExecuTorch \
+libraries it uses through their C++ API are built with the Release C runtime, and mixing the two \
+breaks at link or run time. Build it in Release (or RelWithDebInfo to debug it); Debug \
+applications can use that build, through both beat_this.h and beat_this.hpp. See model.cpp."
+#endif
+
 #include <cstring>
 #include <format>
 #include <map>

@@ -1,0 +1,23 @@
+# find_package(beat_this CONFIG) gives:
+#   beat_this::beat_this         the shared library; C API in <beat_this/beat_this.h>, C++ wrapper
+#                                (C++17) in <beat_this/beat_this.hpp>
+#   beat_this_RUNTIME_LIBRARIES  the shared libraries the application must ship and load: the
+#                                library itself and the ExecuTorch libraries it uses. On Windows
+#                                copy them next to the executable; elsewhere keep them together
+#                                (libbeat_this finds the others in its own directory).
+#
+# Only a Release build is installed; Debug consumers use it as well (the API is plain C).
+
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/beat_thisTargets.cmake")
+
+if(WIN32)
+    file(GLOB beat_this_RUNTIME_LIBRARIES "@PACKAGE_CMAKE_INSTALL_BINDIR@/*.dll")
+elseif(APPLE)
+    file(GLOB beat_this_RUNTIME_LIBRARIES "@PACKAGE_CMAKE_INSTALL_LIBDIR@/*.dylib")
+else()
+    file(GLOB beat_this_RUNTIME_LIBRARIES "@PACKAGE_CMAKE_INSTALL_LIBDIR@/*.so*")
+endif()
+
+check_required_components(beat_this)

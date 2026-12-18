@@ -14,6 +14,10 @@ endif()
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
 
+if(NOT CMAKE_DEBUG_POSTFIX)
+    set(CMAKE_DEBUG_POSTFIX _d)
+endif()
+
 find_package(GTest REQUIRED CONFIG)
 find_package(soxr REQUIRED CONFIG)
 find_package(pocketfft REQUIRED CONFIG)

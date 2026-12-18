@@ -56,10 +56,16 @@ generate_export_header(beat_this
         EXPORT_MACRO_NAME BEAT_THIS_API
         EXPORT_FILE_NAME ${CMAKE_CURRENT_BINARY_DIR}/include/beat_this/beat_this_export.h
 )
-target_include_directories(beat_this PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_BINARY_DIR}/include
+# The public headers, installed to include/beat_this. The file set also adds the include
+# directories (source and build tree here, <prefix>/include when installed).
+target_sources(beat_this PUBLIC FILE_SET HEADERS
+        BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_BINARY_DIR}/include
+        FILES
+            include/beat_this/beat_this.h
+            include/beat_this/beat_this.hpp
+            ${CMAKE_CURRENT_BINARY_DIR}/include/beat_this/beat_this_export.h
 )
+target_compile_features(beat_this PUBLIC cxx_std_17)  # beat_this.hpp; the C header needs only C
 target_compile_definitions(beat_this PRIVATE BEAT_THIS_VERSION_STRING="${BEAT_THIS_VERSION}")
 target_link_libraries(beat_this PRIVATE beat_this_core)
 set_target_properties(beat_this PROPERTIES
@@ -74,6 +80,8 @@ if(APPLE)
 elseif(UNIX)
     target_link_options(beat_this PRIVATE "LINKER:--exclude-libs,ALL")
 endif()
+
+include(install.cmake)
 
 # --- tests ---
 # Reference data written by python/export_executorch.py. Tests that need a missing file skip.
