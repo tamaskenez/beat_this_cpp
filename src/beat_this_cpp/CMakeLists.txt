@@ -34,11 +34,18 @@ add_library(beat_this SHARED
         include/beat_this/beat_this.hpp
         c_api.cpp
 )
-target_include_directories(beat_this PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_definitions(beat_this PRIVATE
-        BEAT_THIS_BUILDING_LIBRARY
-        BEAT_THIS_VERSION_STRING="${BEAT_THIS_VERSION}"
+# beat_this_export.h defines BEAT_THIS_API: dllexport/dllimport on Windows, default visibility
+# elsewhere. CMake defines beat_this_EXPORTS while building the library itself.
+include(GenerateExportHeader)
+generate_export_header(beat_this
+        EXPORT_MACRO_NAME BEAT_THIS_API
+        EXPORT_FILE_NAME ${CMAKE_CURRENT_BINARY_DIR}/include/beat_this/beat_this_export.h
 )
+target_include_directories(beat_this PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_BINARY_DIR}/include
+)
+target_compile_definitions(beat_this PRIVATE BEAT_THIS_VERSION_STRING="${BEAT_THIS_VERSION}")
 target_link_libraries(beat_this PRIVATE beat_this_core)
 set_target_properties(beat_this PROPERTIES
         CXX_VISIBILITY_PRESET hidden
