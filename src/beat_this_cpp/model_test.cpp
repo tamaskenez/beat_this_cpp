@@ -68,7 +68,7 @@ TEST_P(ModelTest, MatchesEagerPyTorch) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Pte, ModelTest, testing::ValuesIn(bt::model_cases()),
-                         [](const auto& info) { return bt::model_case_name(info.param); });
+                         [](const auto& test_info) { return bt::model_case_name(test_info.param); });
 
 TEST(Model, RejectsInvalidData) {
   const std::vector<char> garbage(1000, 'x');

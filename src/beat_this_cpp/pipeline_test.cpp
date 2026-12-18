@@ -48,7 +48,7 @@ TEST_P(PipelineTest, PredictLogitsMatchesPython) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Pte, PipelineTest, testing::ValuesIn(bt::model_cases()),
-                         [](const auto& info) { return bt::model_case_name(info.param); });
+                         [](const auto& test_info) { return bt::model_case_name(test_info.param); });
 
 TEST(Pipeline, Cancel) {
   const auto pte = bt::pte_path("small0", "xnnpack");

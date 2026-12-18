@@ -61,7 +61,7 @@ TEST_P(ApiTest, BeatsMatchPython) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Pte, ApiTest, testing::ValuesIn(bt::model_cases()),
-                         [](const auto& info) { return bt::model_case_name(info.param); });
+                         [](const auto& test_info) { return bt::model_case_name(test_info.param); });
 
 TEST(Api, LoadFromMemory) {
   const auto pte = bt::pte_path("small0", "xnnpack");
