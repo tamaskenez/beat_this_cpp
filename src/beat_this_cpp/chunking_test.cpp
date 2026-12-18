@@ -32,9 +32,11 @@ TEST(Chunking, StartsLikePython) {
 TEST(Chunking, StartsMatchPythonFile) {
   const auto spect_path = bt::export_dir() / "spect.npy";
   BEAT_THIS_SKIP_IF_MISSING(spect_path);
-  const auto expected = bt::load_txt(bt::export_dir() / "chunk_starts.txt");
-  const auto starts = chunk_starts(bt::load_npy_f32(spect_path).shape.at(0));
-  EXPECT_EQ(std::vector<double>(starts.begin(), starts.end()), expected);
+  std::vector<int64_t> expected;
+  for (double s : bt::load_txt(bt::export_dir() / "chunk_starts.txt")) {
+    expected.push_back(static_cast<int64_t>(s));
+  }
+  EXPECT_EQ(chunk_starts(bt::load_npy_f32(spect_path).shape.at(0)), expected);
 }
 
 Spectrogram ramp_spectrogram(int64_t num_frames) {
