@@ -2,9 +2,10 @@
 
 #include <bit>
 #include <cstring>
-#include <format>
 #include <fstream>
 #include <stdexcept>
+
+#include <fmt/format.h>
 
 namespace beat_this::test {
 
@@ -18,7 +19,7 @@ std::filesystem::path export_dir() {
 NpyArray load_npy_f32(const std::filesystem::path& path) {
   static_assert(std::endian::native == std::endian::little);
   auto fail = [&](const std::string& what) {
-    return std::runtime_error(std::format("{}: {}", path.string(), what));
+    return std::runtime_error(fmt::format("{}: {}", path.string(), what));
   };
 
   std::ifstream f(path, std::ios::binary);
@@ -81,7 +82,7 @@ NpyArray load_npy_f32(const std::filesystem::path& path) {
 std::vector<double> load_txt(const std::filesystem::path& path) {
   std::ifstream f(path);
   if (!f) {
-    throw std::runtime_error(std::format("{}: can't open", path.string()));
+    throw std::runtime_error(fmt::format("{}: can't open", path.string()));
   }
   std::vector<double> values;
   double v = 0.0;

@@ -1,6 +1,6 @@
 set(BEAT_THIS_VERSION 0.1.0)
 
-# Stricter warnings for our own code. Headers of imported packages (ExecuTorch, gtest, soxr) are
+# Stricter warnings for our own code. Headers of imported packages (ExecuTorch, gtest, r8brain) are
 # system headers, so they don't warn. -Wsign-conversion is left out: it only flags signed indices
 # into containers here (and GCC leaves it out of -Wconversion for C++). CI builds with
 # CMAKE_COMPILE_WARNING_AS_ERROR=ON.
@@ -29,7 +29,7 @@ target_include_directories(beat_this_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # executorch_libraries is set in the top-level CMakeLists.txt.
 target_link_libraries(beat_this_core
         PUBLIC ${executorch_libraries}
-        PRIVATE soxr::soxr pocketfft::pocketfft
+        PRIVATE r8brain-free-src::r8brain-free-src pocketfft::pocketfft fmt::fmt
 )
 set_target_properties(beat_this_core PROPERTIES
         POSITION_INDEPENDENT_CODE ON  # it goes into a shared library
@@ -72,8 +72,8 @@ set_target_properties(beat_this PROPERTIES
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
 )
-# Static dependencies built with default visibility (libsoxr from Conan) would be exported too,
-# and could clash with another copy in the application. Export only the C API. (On Windows only
+# Static dependencies built with default visibility (r8brain and fmt from Conan) would be exported
+# too, and could clash with another copy in the application. Export only the C API. (On Windows only
 # the __declspec(dllexport) functions are exported anyway.)
 if(APPLE)
     target_link_options(beat_this PRIVATE "LINKER:-exported_symbol,_beat_this_*")
@@ -91,7 +91,7 @@ target_include_directories(beat_this_test_data PUBLIC ${CMAKE_CURRENT_SOURCE_DIR
 target_compile_definitions(beat_this_test_data PUBLIC
         BEAT_THIS_EXPORT_DIR="${PROJECT_SOURCE_DIR}/_export"
 )
-target_link_libraries(beat_this_test_data PUBLIC GTest::gtest)
+target_link_libraries(beat_this_test_data PUBLIC GTest::gtest PRIVATE fmt::fmt)
 
 # Unit tests of the stages, against the internal library.
 add_executable(beat_this_core_test

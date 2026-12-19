@@ -17,9 +17,8 @@ applications can use that build, through both beat_this.h and beat_this.hpp. See
 #endif
 
 #include <cstring>
-#include <format>
-#include <map>
 #include <fstream>
+#include <map>
 #include <new>
 #include <stdexcept>
 #include <string>
@@ -27,6 +26,7 @@ applications can use that build, through both beat_this.h and beat_this.hpp. See
 #include <executorch/extension/data_loader/buffer_data_loader.h>
 #include <executorch/extension/module/module.h>
 #include <executorch/extension/tensor/tensor.h>
+#include <fmt/format.h>
 
 #include "constants.h"
 
@@ -40,7 +40,7 @@ using executorch::runtime::Error;
 using executorch::runtime::to_string;
 
 std::runtime_error et_error(const std::string& what, Error error) {
-  return std::runtime_error(std::format("{}: ExecuTorch error {} ({})", what,
+  return std::runtime_error(fmt::format("{}: ExecuTorch error {} ({})", what,
                                         static_cast<int>(error), to_string(error)));
 }
 
@@ -86,7 +86,7 @@ struct Model::Impl {
       if (v.isInt()) {
         metadata[name] = std::to_string(v.toInt());
       } else if (v.isDouble()) {
-        metadata[name] = std::format("{}", v.toDouble());
+        metadata[name] = fmt::format("{}", v.toDouble());
       } else if (v.isString()) {
         metadata[name] = std::string(v.toString());
       } else if (v.isBool()) {
@@ -102,25 +102,25 @@ struct Model::Impl {
           "it has no beat_this_pte_version metadata (made by an older python/export_executorch.py?)");
     }
     if (version->second != std::to_string(pte_version)) {
-      throw not_a_model(std::format("its beat_this_pte_version is {}, this library needs {}",
+      throw not_a_model(fmt::format("its beat_this_pte_version is {}, this library needs {}",
                                     version->second, pte_version));
     }
     // The model must expect exactly the preprocessing we do.
     const std::pair<const char*, std::string> expected[] = {
-        {"sample_rate", std::format("{}", static_cast<int64_t>(model_sample_rate))},
+        {"sample_rate", fmt::format("{}", static_cast<int64_t>(model_sample_rate))},
         {"fft_size", std::to_string(fft_size)},
         {"hop_length", std::to_string(hop_length)},
         {"num_mels", std::to_string(num_mels)},
-        {"mel_f_min", std::format("{}", mel_f_min)},
-        {"mel_f_max", std::format("{}", mel_f_max)},
-        {"log_multiplier", std::format("{}", static_cast<double>(log_multiplier))},
+        {"mel_f_min", fmt::format("{}", mel_f_min)},
+        {"mel_f_max", fmt::format("{}", mel_f_max)},
+        {"log_multiplier", fmt::format("{}", static_cast<double>(log_multiplier))},
         {"max_frames", std::to_string(chunk_size)},
         {"chunk_border", std::to_string(chunk_border)},
     };
     for (const auto& [key, value] : expected) {
       const auto it = metadata.find(key);
       if (it == metadata.end() || it->second != value) {
-        throw not_a_model(std::format("its {} is {}, this library uses {}", key,
+        throw not_a_model(fmt::format("its {} is {}, this library uses {}", key,
                                       it == metadata.end() ? "missing" : it->second, value));
       }
     }
@@ -138,7 +138,7 @@ struct Model::Impl {
       throw et_error("can't read the model's signature", meta.error());
     }
     if (meta->num_inputs() != 1 || meta->num_outputs() != 2) {
-      throw std::runtime_error(std::format(
+      throw std::runtime_error(fmt::format(
           "not a Beat This! model: expected 1 input and 2 outputs, got {} and {}",
           meta->num_inputs(), meta->num_outputs()));
     }
@@ -167,16 +167,16 @@ Model Model::from_memory(const void* data, size_t size) {
 Model Model::from_file(const std::filesystem::path& path) {
   std::ifstream f(path, std::ios::binary | std::ios::ate);
   if (!f) {
-    throw std::runtime_error(std::format("can't open {}", path.string()));
+    throw std::runtime_error(fmt::format("can't open {}", path.string()));
   }
   const auto size = static_cast<size_t>(f.tellg());
   if (size == 0) {
-    throw std::runtime_error(std::format("{} is empty", path.string()));
+    throw std::runtime_error(fmt::format("{} is empty", path.string()));
   }
   AlignedBuffer buffer(size);
   f.seekg(0);
   if (!f.read(reinterpret_cast<char*>(buffer.data.get()), static_cast<std::streamsize>(size))) {
-    throw std::runtime_error(std::format("can't read {}", path.string()));
+    throw std::runtime_error(fmt::format("can't read {}", path.string()));
   }
   return Model(std::make_unique<Impl>(std::move(buffer)));
 }
@@ -187,7 +187,7 @@ const std::map<std::string, std::string>& Model::metadata() const {
 
 Logits Model::run(const float* spect, int64_t num_frames) {
   if (num_frames < 1 || num_frames > chunk_size) {
-    throw std::invalid_argument(std::format("the model takes 1 to {} frames, got {}", chunk_size, num_frames));
+    throw std::invalid_argument(fmt::format("the model takes 1 to {} frames, got {}", chunk_size, num_frames));
   }
   // from_blob doesn't copy; the model only reads its input.
   auto input = executorch::extension::from_blob(

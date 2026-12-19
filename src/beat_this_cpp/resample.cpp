@@ -1,11 +1,10 @@
 #include "resample.h"
 
 #include <algorithm>
-#include <cmath>
+#include <climits>
 #include <stdexcept>
-#include <string>
 
-#include <soxr.h>
+#include <CDSPResampler.h>
 
 namespace beat_this::internal {
 
@@ -38,17 +37,20 @@ std::vector<float> resample(std::vector<float> mono, double in_rate, double out_
   }
   // Same output length as python-soxr.
   const auto out_len = static_cast<size_t>(static_cast<double>(mono.size()) * out_rate / in_rate + 0.5);
-  std::vector<float> out(out_len);
-  const soxr_io_spec_t io_spec = soxr_io_spec(SOXR_FLOAT32_I, SOXR_FLOAT32_I);
-  const soxr_quality_spec_t quality_spec = soxr_quality_spec(SOXR_HQ, 0);
-  size_t out_done = 0;
-  const soxr_error_t error = soxr_oneshot(in_rate, out_rate, 1, mono.data(), mono.size(), nullptr,
-                                          out.data(), out.size(), &out_done, &io_spec,
-                                          &quality_spec, nullptr);
-  if (error) {
-    throw std::runtime_error(std::string("soxr: ") + error);
+  if (mono.size() > INT_MAX || out_len > INT_MAX) {  // r8brain counts samples in int
+    throw std::invalid_argument("the audio is too long");
   }
-  out.resize(out_done);
+  // soxr HQ (20-bit precision) has its passband to 91.3% of the Nyquist frequency and its stopband
+  // from it. These parameters match its response best: chosen by comparing the outputs of the two
+  // at several input rates (16 to 96 kHz) on music, also through the whole pipeline.
+  constexpr double transition_band_percent = 4.95;
+  constexpr double stopband_attenuation_db = 130.0;
+  constexpr int block_size = 1 << 14;
+  r8b::CDSPResampler resampler(in_rate, out_rate, block_size, transition_band_percent,
+                               stopband_attenuation_db, r8b::fprLinearPhase);
+  std::vector<float> out(out_len);
+  // One-shot mode: the latency of the filter is removed, and the input is followed by zeros.
+  resampler.oneshot(mono.data(), static_cast<int>(mono.size()), out.data(), static_cast<int>(out.size()));
   return out;
 }
 

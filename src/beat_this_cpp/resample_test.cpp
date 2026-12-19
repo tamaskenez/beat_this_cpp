@@ -41,10 +41,16 @@ TEST(Resample, MatchesPython) {
   const auto signal = resample(mono, sample_rate, 22050);
   ASSERT_EQ(signal.size(), expected.data.size());
   float max_diff = 0.0f;
+  double sum_sq = 0.0;
   for (size_t i = 0; i < signal.size(); ++i) {
-    max_diff = std::max(max_diff, std::abs(signal[i] - expected.data[i]));
+    const float d = std::abs(signal[i] - expected.data[i]);
+    max_diff = std::max(max_diff, d);
+    sum_sq += static_cast<double>(d) * d;
   }
-  std::printf("resampled signal: max abs diff vs Python %.2e\n", max_diff);
-  // python-soxr gets float64 input and soxr's HQ setting is accurate to ~20 bits.
-  EXPECT_LT(max_diff, 1e-4f);
+  const double rms_diff = std::sqrt(sum_sq / static_cast<double>(signal.size()));
+  std::printf("resampled signal: diff vs Python (soxr HQ) max %.2e, RMS %.2e\n", max_diff, rms_diff);
+  // Another resampler than Python's (r8brain set up like soxr HQ): about 2e-5 RMS here, 6e-4 at
+  // most. For comparison, soxr's own VHQ setting differs from HQ by 2.3e-4 RMS, 7e-3 at most.
+  EXPECT_LT(rms_diff, 5e-5);
+  EXPECT_LT(max_diff, 2e-3f);
 }

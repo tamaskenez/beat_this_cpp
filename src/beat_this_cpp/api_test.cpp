@@ -4,6 +4,7 @@
 #include <beat_this/beat_this.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -30,11 +31,22 @@ Audio load_test_audio() {
           bt::load_txt(bt::export_dir() / "audio_sample_rate.txt").at(0)};
 }
 
+// The library resamples with r8brain, Python with soxr (set up alike, but not bit-identical), so a
+// beat near a tie of two frames can move to the other one: the times must match, but up to 1% of
+// them may be one frame (20 ms) off. (soxr's own VHQ setting instead of HQ moves about as many.)
 void expect_times_near(const std::vector<double>& actual, const std::vector<double>& expected) {
   ASSERT_EQ(actual.size(), expected.size());
+  constexpr double frame = 0.02;
+  size_t off_by_a_frame = 0;
   for (size_t i = 0; i < actual.size(); ++i) {
-    EXPECT_NEAR(actual[i], expected[i], 1e-6) << i;
+    const double d = std::abs(actual[i] - expected[i]);
+    EXPECT_LT(d, frame + 1e-6) << i;
+    off_by_a_frame += d > 1e-6;
   }
+  if (off_by_a_frame > 0) {
+    std::printf("%zu of %zu times one frame off\n", off_by_a_frame, actual.size());
+  }
+  EXPECT_LE(static_cast<double>(off_by_a_frame), 0.01 * static_cast<double>(actual.size()));
 }
 
 class ApiTest : public testing::TestWithParam<bt::ModelCase> {};

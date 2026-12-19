@@ -7,12 +7,14 @@
 #                                 the executorch package adds);
 #                                 beat_this.lib (Windows)
 #   <prefix>/lib/cmake/beat_this/ the package: find_package(beat_this CONFIG) gives beat_this::beat_this
+#   <prefix>/licenses/            the licenses of beat_this_cpp and of the third-party code in the
+#                                 libraries (see licenses/README.md); applications must ship them
 #
 #   cmake --build build --config Release
 #   cmake --install build --config Release --prefix <prefix>
 #
 # The package has no dependencies of its own: ExecuTorch and the internals are linked privately
-# (soxr and pocketfft statically, ExecuTorch as the shared libraries installed with it), and the
+# (r8brain, pocketfft and fmt statically, ExecuTorch as the shared libraries installed with it), and the
 # library exports only the C API. So the Release build also serves Debug consumers, including on
 # Windows. The consumer must ship the files of beat_this_RUNTIME_LIBRARIES (set by the package)
 # with its application. src/beat_this_cpp/install_test is an example consumer.
@@ -51,6 +53,9 @@ install(CODE "
     set(beat_this_dependency_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${beat_this_dependency_dir}\")
 ")
 install(SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/install_runtime_dependencies.cmake)
+
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/licenses/ DESTINATION licenses)
+install(FILES ${PROJECT_SOURCE_DIR}/LICENSE DESTINATION licenses/beat_this_cpp)
 
 install(EXPORT beat_this_targets
         NAMESPACE beat_this::

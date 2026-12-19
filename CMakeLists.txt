@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.31)
+
+# The oldest macOS the libraries run on: that of the ExecuTorch libraries of the pip package
+# (macosx_14_0_arm64 wheels). Without it, the build machine's macOS version would be the minimum.
+# 1_build_conan.sh builds the dependencies for the same version. Must be set before project().
+set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version")
+
 project(beat_this_cpp)
 
 # Conan 2.x CMakeDeps creates per-config targets (CONAN_LIB::*_RELEASE/_DEBUG) with only
@@ -19,7 +25,8 @@ if(NOT CMAKE_DEBUG_POSTFIX)
 endif()
 
 find_package(GTest REQUIRED CONFIG)
-find_package(soxr REQUIRED CONFIG)
+find_package(fmt REQUIRED CONFIG)
+find_package(r8brain-free-src REQUIRED CONFIG)
 find_package(pocketfft REQUIRED CONFIG)
 include(GoogleTest) # gtest_discover_tests()
 
