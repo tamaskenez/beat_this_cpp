@@ -1,12 +1,23 @@
 name: CI
 
 # Pushes to other branches are built through their pull request (which builds the branch merged
-# into master), or manually with workflow_dispatch.
+# into master), or manually with workflow_dispatch. release_library.yml calls it to build the
+# release archives (workflow_call).
 on:
   push:
     branches: [master]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      package:
+        description: "Upload the installed library as a release archive (artifact package-<os>-<arch>)"
+        type: boolean
+        default: false
+      models_tag:
+        description: "Also test the installed library with the .pte files of this models release"
+        type: string
+        default: ""
 
 # A new push cancels the still running build of the same branch or pull request.
 concurrency:
@@ -60,11 +71,56 @@ jobs:
             -D CMAKE_PREFIX_PATH="$(pwd -W 2>/dev/null || pwd)/install" -D CMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build_consumer --config Debug
           ctest --test-dir build_consumer -C Debug -V
+      # The published models, checked against their SHA256SUMS, with the same application.
+      - name: Use the installed library with the models of ${{ inputs.models_tag }}
+        if: inputs.models_tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODELS_TAG: ${{ inputs.models_tag }}
+        run: |
+          gh release download "$MODELS_TAG" --repo "$GITHUB_REPOSITORY" --dir released_models \
+            --pattern '*.pte' --pattern SHA256SUMS
+          python python/release_models.py released_models --verify
+          for pte in released_models/*.pte; do
+            cmake build_consumer -D BEAT_THIS_TEST_PTE="$(pwd -W 2>/dev/null || pwd)/$pte"
+            ctest --test-dir build_consumer -C Debug -V
+          done
       # The installed library (headers, shared libraries, CMake package) of this OS, once the
       # application above worked with it.
       - uses: actions/upload-artifact@v7
         with:
           name: beat_this-${{ runner.os }}
           path: install/
+          retention-days: 3
+          if-no-files-found: error
+      # The release archive: made here, as artifacts don't keep file permissions.
+      # beat_this-<version>-<os>-<arch>.{tar.gz,zip}, with a beat_this-<version>-<os>-<arch> folder.
+      - name: Make the release archive
+        id: archive
+        if: inputs.package
+        shell: bash
+        run: |
+          version=$(sed -nE 's/^set\(BEAT_THIS_VERSION ([0-9.]+)\)$/\1/p' src/beat_this_cpp/CMakeLists.txt)
+          os=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')
+          arch=$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')
+          name=beat_this-$version-$os-$arch
+          mkdir package
+          cp -R install "package/$name"
+          cd package
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a -tzip "$name.zip" "$name" > /dev/null
+          else
+            # Without macOS extended attributes (and their ._ files), which other systems don't know.
+            COPYFILE_DISABLE=1 tar --no-xattrs -czf "$name.tar.gz" "$name"
+          fi
+          rm -r "$name"
+          ls -l
+          echo "name=$os-$arch" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: inputs.package
+        with:
+          name: package-${{ steps.archive.outputs.name }}
+          path: package/
           retention-days: 3
           if-no-files-found: error

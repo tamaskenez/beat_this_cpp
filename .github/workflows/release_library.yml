@@ -1,0 +1,113 @@
+name: Release library
+
+# Builds and tests the library on all platforms the way CI does (by calling ci.yml), also with the
+# .pte files of a models release, and, if `publish` is checked, publishes the installed library of
+# each platform as an archive in a GitHub release. Without `publish` it's a dry run: the archives
+# are only kept as the workflow's artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create: v<BEAT_THIS_VERSION of src/beat_this_cpp/CMakeLists.txt>, e.g. v0.1.0"
+        required: true
+      models_tag:
+        description: "The models release to test with and to refer to, e.g. models-v0.1.0"
+        required: true
+      publish:
+        description: "Create the GitHub release (otherwise dry run)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  # Fails early, before the builds, on a tag that doesn't match the version or already exists, or
+  # on a models release that doesn't exist.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          MODELS_TAG: ${{ inputs.models_tag }}
+        run: |
+          version=$(sed -nE 's/^set\(BEAT_THIS_VERSION ([0-9.]+)\)$/\1/p' src/beat_this_cpp/CMakeLists.txt)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag must be v$version (BEAT_THIS_VERSION), not $TAG"; exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::The release $TAG already exists"; exit 1
+          fi
+          gh release view "$MODELS_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null
+
+  build:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    with:
+      package: true
+      models_tag: ${{ inputs.models_tag }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: Write the checksums and the release notes
+        env:
+          TAG: ${{ inputs.tag }}
+          MODELS_TAG: ${{ inputs.models_tag }}
+        run: |
+          cd dist
+          sha256sum beat_this-* > SHA256SUMS
+          cat SHA256SUMS
+          version=${TAG#v}
+          executorch=$(sed -nE 's/^executorch==(.*)$/\1/p' ../python/requirements.txt)
+          pte_version=$(sed -nE 's/.*pte_version = ([0-9]+);.*/\1/p' ../src/beat_this_cpp/constants.h)
+          models_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$MODELS_TAG"
+          cat > NOTES.md <<EOF
+          The beat_this C++ library $version: beat and downbeat tracking with the
+          [Beat This!](https://github.com/CPJKU/beat_this) models, through a C API (\`beat_this.h\`) and a
+          header-only C++ wrapper (\`beat_this.hpp\`), with ExecuTorch $executorch and XNNPACK on the CPU.
+
+          Each archive is a CMake package: \`find_package(beat_this CONFIG)\` with \`CMAKE_PREFIX_PATH\` set
+          to the extracted folder gives the target \`beat_this::beat_this\`. Ship the shared libraries of
+          \`beat_this_RUNTIME_LIBRARIES\` and the \`licenses\` folder with your application (on Windows,
+          copy the DLLs next to the executable). The Release build also serves Debug applications.
+
+          | Archive | Runs on |
+          |---|---|
+          | \`beat_this-$version-linux-x64.tar.gz\` | Linux x86-64 with glibc 2.34 and libstdc++ of GCC 12 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+) |
+          | \`beat_this-$version-macos-arm64.tar.gz\` | macOS 14+ on Apple Silicon (also with the Core ML backend) |
+          | \`beat_this-$version-windows-x64.zip\` | Windows x64, with the latest Microsoft Visual C++ Redistributable (v14) installed |
+
+          **Models:** the library loads \`.pte\` files of pte version $pte_version, made with ExecuTorch
+          $executorch: those of [$MODELS_TAG]($models_url), with which this release was tested.
+
+          The library is MIT licensed. The shared libraries also contain third-party code (ExecuTorch,
+          XNNPACK, r8brain, ...): see \`licenses/README.md\` in the archives.
+          EOF
+          cat NOTES.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+      - name: Create the release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "beat_this $TAG" --notes-file dist/NOTES.md dist/beat_this-* dist/SHA256SUMS
