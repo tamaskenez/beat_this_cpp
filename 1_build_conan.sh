@@ -2,13 +2,13 @@
 
 UNAME_S=$(uname -s)
 if [[ $UNAME_S == "Linux" ]]; then
-	cppstd=gnu23
+	cppstd=gnu20
 elif [[ $UNAME_S == "Darwin" ]]; then
-	cppstd=gnu23
+	cppstd=gnu20
 	# Same as CMAKE_OSX_DEPLOYMENT_TARGET in CMakeLists.txt.
 	extra_settings="-s os.version=14.0"
 else
-	cppstd=23
+	cppstd=20
 fi
 
 for build_type in Debug Release; do

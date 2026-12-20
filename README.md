@@ -1,8 +1,7 @@
 # beat_this_cpp
 
-A C/C++ library for the neural beat and downbeat tracker
-[Beat This!](https://github.com/CPJKU/beat_this). It is a C++ implementation with a C API and a
-header-only C++ wrapper, prebuilt for Linux, macOS and Windows.
+A C/C++ library for the neural beat tracker
+[Beat This!](https://github.com/CPJKU/beat_this). It is a C++ implementation with a C and C++ API, prebuilt for Linux, macOS and Windows.
 
 The original Beat This! consists of PyTorch models and pre- and post-processing in Python.
 This repository:
@@ -15,16 +14,6 @@ This repository:
 
 It's meant for offline processing in desktop applications: give it the samples of a whole
 recording at any sample rate, and it returns the beat and downbeat times in seconds.
-
-```c
-beat_this_model* model;
-beat_this_model_load_file("beat_this_final0_xnnpack.pte", &model);
-beat_this_result* result;
-beat_this_analyze(model, samples, num_frames, num_channels, sample_rate, NULL, NULL, &result);
-/* beat_this_result_beats(result), beat_this_result_downbeats(result): times in seconds */
-beat_this_result_free(result);
-beat_this_model_free(model);
-```
 
 ## Usage
 
@@ -55,7 +44,7 @@ The API is documented in the headers:
 [`beat_this.h`](src/beat_this_cpp/include/beat_this/beat_this.h) and
 [`beat_this.hpp`](src/beat_this_cpp/include/beat_this/beat_this.hpp).
 
-### Debug builds of your application
+### Windows-only: Debug builds of your application
 
 Only Release builds of the library are published (the ExecuTorch libraries of its pip package are
 Release builds too), but they work in Debug builds of your application as well, including on
@@ -63,17 +52,6 @@ Windows. There, a Debug executable and a Release DLL use different C runtimes, w
 if no memory, C++ standard library objects or exceptions cross the DLL boundary. The C API is
 designed to meet that rule, and the C++ wrapper is header-only, so it's compiled into your
 application with your settings. Both work from Debug code.
-
-### macOS: quarantine
-
-The libraries aren't signed with an Apple Developer ID. Files downloaded with a browser get the
-quarantine attribute, and macOS then refuses to load the libraries. The example's download script
-uses curl, which doesn't set it. If you downloaded a release with a browser, remove the attribute
-from the unpacked folder:
-
-```sh
-xattr -dr com.apple.quarantine beat_this-<version>-macos-arm64
-```
 
 ## Accuracy
 
@@ -85,12 +63,13 @@ the Python implementation, except for occasional one-frame (20 ms) differences.
 
 ## Building from source
 
-You only need this to work on the library itself. The CI script,
+You can also build the library yourself, you only need to pip-install the ExecuTorch libraries. Below are the instructions, also the CI script,
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml), runs the same steps on all three platforms.
 
 Requirements:
 
-- CMake 3.31 or newer and a C++23 compiler (GCC 11+, a recent Clang/Xcode or Visual Studio 2022)
+- CMake 3.31 or newer and a C++20 compiler (GCC 11+, a recent Clang/Xcode or Visual Studio 2022). Using the
+  library needs only C++17 (or C).
 - Python 3, for the `executorch` pip package, whose prebuilt C++ libraries the library links, and
   for exporting the models
 - [Conan 2](https://conan.io), for the C++ dependencies: r8brain-free-src, pocketfft, {fmt} and
@@ -124,10 +103,6 @@ cmake --install build --config Release --prefix install
 ```
 
 `install/` then has the same contents as a library release.
-
-To publish releases, run the GitHub workflows manually: `release_models.yml` exports and tests the
-models, and `release_library.yml` builds and tests the library on all platforms against a models
-release.
 
 ## License
 

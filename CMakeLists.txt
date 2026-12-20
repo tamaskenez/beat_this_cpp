@@ -17,7 +17,7 @@ if(NOT CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH ${PROJECT_SOURCE_DIR}/_d)
 endif()
 
-set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD 20)  # Consumers need only C++17 (beat_this.hpp), see src/beat_this_cpp.
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
 
 if(NOT CMAKE_DEBUG_POSTFIX)
