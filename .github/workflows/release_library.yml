@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to create: v<BEAT_THIS_VERSION of src/beat_this_cpp/CMakeLists.txt>, e.g. v0.1.0"
+        description: "Release tag to create: v<beat-this-version>, e.g. v1.0"
         required: true
       models_tag:
-        description: "The models release to test with and to refer to, e.g. models-v0.1.0"
+        description: "The models release to test with and to refer to, e.g. models-v1.0"
         required: true
       publish:
         description: "Create the GitHub release (otherwise dry run)"

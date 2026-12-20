@@ -7,7 +7,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(beat_this_install_test CXX)
 
-find_package(beat_this 0.1 REQUIRED CONFIG)
+find_package(beat_this 1.0 REQUIRED CONFIG)
 message(STATUS "beat_this runtime libraries: ${beat_this_RUNTIME_LIBRARIES}")
 
 add_executable(beat_this_consumer main.cpp)

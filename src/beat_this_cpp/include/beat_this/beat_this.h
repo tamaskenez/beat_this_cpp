@@ -47,7 +47,7 @@ typedef enum beat_this_status {
 typedef struct beat_this_model beat_this_model;
 typedef struct beat_this_result beat_this_result;
 
-/* The library version, e.g. "0.1.0". */
+/* The library version, e.g. "1.0". */
 BEAT_THIS_API const char* beat_this_version(void);
 
 /* A short description of a status code. */

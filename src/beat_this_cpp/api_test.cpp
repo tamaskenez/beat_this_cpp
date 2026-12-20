@@ -119,7 +119,7 @@ TEST(Api, Errors) {
   beat_this_model* m = nullptr;
   EXPECT_EQ(beat_this_model_load_file(nullptr, &m), BEAT_THIS_ERROR_INVALID_ARGUMENT);
   EXPECT_STRNE(beat_this_last_error_message(), "");
-  EXPECT_STREQ(beat_this_version(), "0.1.0");
+  EXPECT_STREQ(beat_this_version(), "1.0");
 }
 
 TEST(Api, InvalidAudioAndCallbacks) {

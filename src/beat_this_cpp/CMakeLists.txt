@@ -1,4 +1,4 @@
-set(BEAT_THIS_VERSION 0.1.0)
+set(BEAT_THIS_VERSION 1.0)
 
 # Stricter warnings for our own code. Headers of imported packages (ExecuTorch, gtest, r8brain) are
 # system headers, so they don't warn. -Wsign-conversion is left out: it only flags signed indices
