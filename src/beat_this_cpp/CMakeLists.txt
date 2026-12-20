@@ -118,6 +118,6 @@ target_link_libraries(beat_this_api_test PRIVATE
         beat_this_test_data
         GTest::gtest_main
 )
-copy_runtime_dlls(beat_this_api_test)
+copy_runtime_dlls(beat_this_api_test beat_this)
 beat_this_enable_warnings(beat_this_api_test)
 gtest_discover_tests(beat_this_api_test)

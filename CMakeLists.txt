@@ -73,11 +73,20 @@ endif()
 # Windows has no rpath: copy the DLLs a target links (e.g. those of the executorch pip
 # package) next to it, so it runs from the build tree. Call it before gtest_discover_tests(),
 # which runs the executable in a later POST_BUILD step.
+#
+#   copy_runtime_dlls(<target> [<shared library target>...])
+#
+# $<TARGET_RUNTIME_DLLS> doesn't include the DLLs that a linked shared library target uses
+# privately (e.g. beat_this's ExecuTorch DLLs): name such libraries after the target to copy their
+# DLLs too. (Tests in the same directory may hide this, if they copy the same DLLs first.)
 function(copy_runtime_dlls target)
     if(WIN32)
+        set(dlls $<TARGET_RUNTIME_DLLS:${target}>)
+        foreach(library IN LISTS ARGN)
+            list(APPEND dlls $<TARGET_RUNTIME_DLLS:${library}>)
+        endforeach()
         add_custom_command(TARGET ${target} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_RUNTIME_DLLS:${target}> $<TARGET_FILE_DIR:${target}>
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${dlls} $<TARGET_FILE_DIR:${target}>
             COMMAND_EXPAND_LISTS
         )
     endif()
