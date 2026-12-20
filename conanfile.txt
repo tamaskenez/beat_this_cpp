@@ -1,15 +1,9 @@
 [requires]
-# onnxruntime/1.24.4
 fmt/12.2.1
 r8brain-free-src/6.5
 pocketfft/0.0.0.cci.20240801
-# drwav/0.13.14
 gtest/1.18.0
 
 [generators]
 CMakeDeps
 CMakeToolchain
-
-[options]
-# onnxruntime/*:with_xnnpack=False # Default: False
-# onnxruntime/*:with_cuda=False    # Default: False
